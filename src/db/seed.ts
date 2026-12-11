@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, pool } from './index.ts';
 import { apps, appSettings } from './schema.ts';
 
 const SAMPLE_APPS = [
@@ -20,7 +20,7 @@ const SAMPLE_APPS = [
       'Instant payout queue visibility with status filters',
       'Automated daily ledger summary and settlement reports',
       'Operator PIN lock and multi-device session guard',
-      'Authorized Android build verified by ALL PANNEL',
+      'Authorized Android build verified by CHANDAN PANNEL STORE',
     ]),
   },
   {
@@ -40,7 +40,7 @@ const SAMPLE_APPS = [
       'Real-time UPI and IMPS clearing ledger views',
       'Structured sub-account balance tracking',
       'Low-bandwidth Android runtime built for field ops',
-      'Authorized Android build verified by ALL PANNEL',
+      'Authorized Android build verified by CHANDAN PANNEL STORE',
     ]),
   },
   {
@@ -50,7 +50,7 @@ const SAMPLE_APPS = [
     shortDescription:
       'Editable merchant vault panel for treasury reconciliation, balance controls, and shift handovers.',
     fullDescription:
-      'A customizable authorized panel entry ready for your brand logo, description, and APK release package via the ALL PANNEL Admin Console. Pre-configured with merchant vault specifications.',
+      'A customizable authorized panel entry ready for your brand logo, description, and APK release package via the CHANDAN PANNEL STORE Admin Console. Pre-configured with merchant vault specifications.',
     version: '2.5.4',
     fileSizeLabel: '14.8 MB',
     logoUrl: '/src/assets/images/logo_panel_vault_1796949019000.jpg',
@@ -168,13 +168,126 @@ const GAME_APK_APPS = [
   },
 ];
 
+const INIT_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  uid TEXT UNIQUE,
+  full_name TEXT NOT NULL,
+  mobile TEXT UNIQUE,
+  email TEXT,
+  password_hash TEXT,
+  role TEXT NOT NULL DEFAULT 'user',
+  has_lifetime_access BOOLEAN NOT NULL DEFAULT FALSE,
+  membership_status TEXT NOT NULL DEFAULT 'free',
+  purchased_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS apps (
+  id SERIAL PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  short_description TEXT NOT NULL,
+  full_description TEXT NOT NULL,
+  version TEXT NOT NULL DEFAULT '1.0.0',
+  file_size_label TEXT NOT NULL DEFAULT '14.2 MB',
+  logo_url TEXT,
+  apk_storage_key TEXT,
+  apk_original_name TEXT,
+  is_published BOOLEAN NOT NULL DEFAULT TRUE,
+  is_authorized BOOLEAN NOT NULL DEFAULT TRUE,
+  download_count INTEGER NOT NULL DEFAULT 0,
+  highlights TEXT NOT NULL DEFAULT '[]',
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS upi_payments (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  app_id INTEGER REFERENCES apps(id) ON DELETE SET NULL,
+  app_name_snapshot TEXT,
+  payer_name TEXT NOT NULL,
+  payer_mobile TEXT NOT NULL,
+  upi_id TEXT NOT NULL DEFAULT 'razypy@ptyes',
+  utr_number TEXT,
+  screenshot_key TEXT,
+  screenshot_original_name TEXT,
+  amount_inr INTEGER NOT NULL DEFAULT 199,
+  currency TEXT NOT NULL DEFAULT 'INR',
+  status TEXT NOT NULL DEFAULT 'pending',
+  admin_note TEXT,
+  reviewed_by_admin_id INTEGER,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  verified_at TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_app_unlocks (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  app_id INTEGER NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  payment_id INTEGER REFERENCES upi_payments(id) ON DELETE SET NULL,
+  granted_by_admin_id INTEGER,
+  unlocked_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS user_app_unlocks_user_app_idx
+  ON user_app_unlocks (user_id, app_id);
+
+CREATE TABLE IF NOT EXISTS downloads (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  app_id INTEGER NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  app_name_snapshot TEXT NOT NULL,
+  app_version_snapshot TEXT NOT NULL,
+  ip_address TEXT,
+  downloaded_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+`;
+
+let schemaReady = false;
+let schemaInFlight: Promise<void> | null = null;
 let seedInFlight: Promise<void> | null = null;
+
+export async function ensureDatabaseSchema(): Promise<void> {
+  if (schemaReady) return;
+  if (schemaInFlight) return schemaInFlight;
+
+  schemaInFlight = (async () => {
+    try {
+      await pool.query(INIT_SCHEMA_SQL);
+      schemaReady = true;
+    } catch (error) {
+      // On managed databases where the app role only has DML privileges (tables already pushed via Drizzle),
+      // verify core tables exist before failing.
+      try {
+        await db.select({ id: apps.id }).from(apps).limit(1);
+        schemaReady = true;
+      } catch {
+        throw error;
+      }
+    } finally {
+      schemaInFlight = null;
+    }
+  })();
+
+  return schemaInFlight;
+}
 
 export async function ensureSampleAppsSeeded(): Promise<void> {
   if (seedInFlight) return seedInFlight;
 
   seedInFlight = (async () => {
     try {
+      await ensureDatabaseSchema();
+
       const sentinel = await db
         .select()
         .from(appSettings)

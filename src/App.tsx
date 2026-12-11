@@ -8,7 +8,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { apiRequest, setMemoryToken } from './lib/api.ts';
+import { apiRequest, resolveApiUrl, setMemoryToken } from './lib/api.ts';
 import type { ActiveView, AppPanel, UserProfile } from './types.ts';
 import { AppLogo } from './components/AppLogo.tsx';
 import { CheckoutModal } from './components/CheckoutModal.tsx';
@@ -18,8 +18,25 @@ import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { GameView } from './components/GameView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 
+function getViewFromPathname(pathname: string): ActiveView {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase();
+  if (clean === '/game') return 'game';
+  if (clean === '/profile') return 'profile';
+  if (clean === '/admin') return 'admin';
+  return 'home';
+}
+
+function getPathnameForView(view: ActiveView): string {
+  if (view === 'game') return '/game';
+  if (view === 'profile') return '/profile';
+  if (view === 'admin') return '/admin';
+  return '/';
+}
+
 export default function App() {
-  const [view, setView] = useState<ActiveView>('home');
+  const [view, setView] = useState<ActiveView>(() =>
+    typeof window !== 'undefined' ? getViewFromPathname(window.location.pathname) : 'home',
+  );
   const [user, setUser] = useState<UserProfile | null>(null);
   const [apps, setApps] = useState<AppPanel[]>([]);
   const [loadingApps, setLoadingApps] = useState<boolean>(true);
@@ -113,7 +130,7 @@ export default function App() {
       );
 
       const link = document.createElement('a');
-      link.href = res.downloadUrl;
+      link.href = resolveApiUrl(res.downloadUrl);
       link.download = res.fileName;
       document.body.appendChild(link);
       link.click();
@@ -131,8 +148,20 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    const onPopState = () => {
+      setView(getViewFromPathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const navigateTo = (nextView: ActiveView) => {
     setView(nextView);
+    const nextPath = getPathnameForView(nextView);
+    if (nextView !== 'dashboard' && window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -302,8 +331,15 @@ export default function App() {
               className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16"
             >
               {catalogError && (
-                <div className="mb-6 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-                  {catalogError}
+                <div className="mb-6 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 flex flex-wrap items-center justify-between gap-3">
+                  <span>{catalogError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void fetchCatalog()}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
+                  >
+                    Retry
+                  </button>
                 </div>
               )}
 
@@ -313,6 +349,20 @@ export default function App() {
                   {[1, 2, 3, 4, 5, 6].map((n) => (
                     <div key={n} className="glass-surface rounded-2xl h-64 animate-pulse" />
                   ))}
+                </div>
+              ) : catalogError && homeApps.length === 0 ? (
+                <div className="glass-surface rounded-2xl p-12 text-center space-y-3">
+                  <p className="text-base font-semibold text-slate-900">Unable to load app panels</p>
+                  <p className="text-xs text-slate-500">
+                    Check your backend API and database connection, then try again.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void fetchCatalog()}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 text-xs font-semibold text-white"
+                  >
+                    Reload Panels
+                  </button>
                 </div>
               ) : homeApps.length === 0 ? (
                 <div className="glass-surface rounded-2xl p-12 text-center">

@@ -29,6 +29,7 @@ export interface AppPanel {
   highlights: string[];
   hasUploadedApk?: boolean;
   apkOriginalName?: string | null;
+  apkDownloadUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 }

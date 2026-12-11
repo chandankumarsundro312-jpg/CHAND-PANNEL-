@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { resolveApiUrl } from '../lib/api.ts';
 
 interface AppLogoProps {
   name: string;
@@ -16,12 +17,13 @@ export function AppLogo({ name, logoUrl, size = 'md' }: AppLogoProps) {
   const [failed, setFailed] = useState(false);
 
   if (logoUrl && !failed) {
+    const resolvedSrc = logoUrl.startsWith('/api/') ? resolveApiUrl(logoUrl) : logoUrl;
     return (
       <div
         className={`${SIZE_MAP[size]} relative overflow-hidden shrink-0 bg-white/80 border border-slate-200/80 shadow-xs`}
       >
         <img
-          src={logoUrl}
+          src={resolvedSrc}
           alt={`${name} panel icon`}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}

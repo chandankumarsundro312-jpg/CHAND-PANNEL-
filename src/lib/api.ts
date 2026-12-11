@@ -1,6 +1,16 @@
 // Session token kept strictly in JS memory (never localStorage or sessionStorage)
 let memorySessionToken: string | null = null;
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+export function resolveApiUrl(url: string): string {
+  if (!url) return url;
+  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  if (!API_BASE_URL) return url;
+  const normalizedPath = url.startsWith('/') ? url : `/${url}`;
+  return `${API_BASE_URL}${normalizedPath}`;
+}
+
 export function setMemoryToken(token: string | null): void {
   memorySessionToken = token;
 }
@@ -25,7 +35,7 @@ export async function apiRequest<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(url, {
+  const response = await fetch(resolveApiUrl(url), {
     ...options,
     headers,
   });
@@ -57,7 +67,7 @@ export async function fetchProtectedImageUrl(url: string): Promise<string> {
   if (memorySessionToken) {
     headers.set('Authorization', `Bearer ${memorySessionToken}`);
   }
-  const res = await fetch(url, { headers });
+  const res = await fetch(resolveApiUrl(url), { headers });
   if (!res.ok) {
     throw new Error('Unable to load protected screenshot.');
   }

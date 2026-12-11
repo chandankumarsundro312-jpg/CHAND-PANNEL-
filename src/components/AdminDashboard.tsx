@@ -141,6 +141,7 @@ export function AdminDashboard({
   const [formAuthorized, setFormAuthorized] = useState(true);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [apkFile, setApkFile] = useState<File | null>(null);
+  const [formApkUrl, setFormApkUrl] = useState('');
   const [savingApp, setSavingApp] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
@@ -307,6 +308,7 @@ export function AdminDashboard({
     setFormAuthorized(true);
     setLogoFile(null);
     setApkFile(null);
+    setFormApkUrl('');
     setAppModalOpen(true);
   };
 
@@ -323,6 +325,7 @@ export function AdminDashboard({
     setFormAuthorized(item.isAuthorized);
     setLogoFile(null);
     setApkFile(null);
+    setFormApkUrl(item.apkDownloadUrl || '');
     setAppModalOpen(true);
   };
 
@@ -342,6 +345,7 @@ export function AdminDashboard({
       fd.append('highlights', formHighlights);
       fd.append('isPublished', String(formPublished));
       fd.append('isAuthorized', String(formAuthorized));
+      fd.append('apkDownloadUrl', formApkUrl.trim());
       if (logoFile) fd.append('logo', logoFile);
       if (apkFile) fd.append('apk', apkFile);
 
@@ -1567,6 +1571,19 @@ export function AdminDashboard({
                     onChange={(e) => setApkFile(e.target.files?.[0] || null)}
                   />
                 </label>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Hosted APK HTTPS URL (Optional — recommended on Vercel for large APKs &gt; 3.5 MB)
+                </label>
+                <input
+                  type="url"
+                  value={formApkUrl}
+                  onChange={(e) => setFormApkUrl(e.target.value)}
+                  placeholder="https://cdn.yourdomain.com/releases/app-v1.apk"
+                  className="mt-1.5 w-full rounded-xl bg-white/85 border border-slate-200/80 px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400"
+                />
               </div>
 
               <div className="flex flex-wrap items-center gap-6 pt-2">
