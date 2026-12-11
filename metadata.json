@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "ALL PANNEL",
+  "description": "All App Panels in One Place — Digital app panel marketplace with ₹199 lifetime unlock and authorized APK management.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
