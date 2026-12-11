@@ -6,17 +6,26 @@ declare global {
   var _postgresPool: Pool | undefined;
 }
 
-function getConnectionString(): string | undefined {
-  return (
-    process.env['DATABASE_URL']?.trim() ||
-    process.env['POSTGRES_URL']?.trim() ||
-    process.env['POSTGRES_PRISMA_URL']?.trim() ||
-    undefined
-  );
+function getRawConnectionString(): string | undefined {
+  const candidates = [
+    process.env['DATABASE_URL'],
+    process.env['SUPABASE_DB_URL'],
+    process.env['POSTGRES_URL'],
+    process.env['POSTGRES_PRISMA_URL'],
+    process.env['POSTGRES_URL_NON_POOLING'],
+  ];
+
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed && /^postgres(ql)?:\/\//i.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return undefined;
 }
 
 export function isDatabaseConfigured(): boolean {
-  if (getConnectionString()) return true;
+  if (getRawConnectionString()) return true;
   return Boolean(
     process.env['SQL_HOST']?.trim() &&
       process.env['SQL_USER']?.trim() &&
@@ -41,14 +50,27 @@ function shouldUseSsl(connectionString?: string): boolean {
   return Boolean(process.env['VERCEL']);
 }
 
-function buildPoolConfig(): PoolConfig {
-  const connectionString = getConnectionString();
-  const isServerless = Boolean(process.env['VERCEL']);
-  const useSsl = shouldUseSsl(connectionString);
+function sanitizeConnectionStringForPg(connectionString: string): string {
+  // Strip sslmode/pgbouncer query params so pg's URL parser does not override our explicit SSL config
+  // (critical for Supabase Pooler / Direct connections where sslmode=require otherwise fails cert verification).
+  try {
+    const parsed = new URL(connectionString);
+    parsed.searchParams.delete('sslmode');
+    parsed.searchParams.delete('pgbouncer');
+    return parsed.toString();
+  } catch {
+    return connectionString;
+  }
+}
 
-  if (connectionString) {
+function buildPoolConfig(): PoolConfig {
+  const rawConnectionString = getRawConnectionString();
+  const isServerless = Boolean(process.env['VERCEL']);
+  const useSsl = shouldUseSsl(rawConnectionString);
+
+  if (rawConnectionString) {
     return {
-      connectionString,
+      connectionString: sanitizeConnectionStringForPg(rawConnectionString),
       ssl: useSsl ? { rejectUnauthorized: false } : false,
       max: isServerless ? 5 : 10,
       idleTimeoutMillis: 10000,

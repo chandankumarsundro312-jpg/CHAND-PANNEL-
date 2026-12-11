@@ -5,6 +5,8 @@ dotenv.config();
 
 const connectionUrl =
   process.env['DATABASE_URL']?.trim() ||
+  process.env['SUPABASE_DB_URL']?.trim() ||
+  process.env['POSTGRES_URL_NON_POOLING']?.trim() ||
   process.env['POSTGRES_URL']?.trim() ||
   process.env['POSTGRES_PRISMA_URL']?.trim();
 
